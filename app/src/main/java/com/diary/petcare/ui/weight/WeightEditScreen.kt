@@ -65,6 +65,19 @@ class WeightEditViewModel @Inject constructor(
 
     fun update(t: (WeightForm) -> WeightForm) = _form.update(t)
 
+    /** Switch kg/lb: convert the typed number to the new unit and save it as the app setting. */
+    fun setUnit(unit: WeightUnit) {
+        _form.update { f ->
+            if (f.unit == unit) return@update f
+            val grams = Formatters.parseWeight(f.weight, f.unit)
+            f.copy(
+                unit = unit,
+                weight = grams?.let { Formatters.weightInput(it, unit) } ?: f.weight,
+            )
+        }
+        viewModelScope.launch { settings.setWeightUnit(unit) }
+    }
+
     fun save() {
         val f = _form.value
         val grams = Formatters.parseWeight(f.weight, f.unit) ?: return _form.update { it.copy(weightError = true) }
@@ -102,10 +115,11 @@ fun WeightEditScreen(onBack: () -> Unit, viewModel: WeightEditViewModel = hiltVi
             onValueChange = { v -> viewModel.update { it.copy(weight = v, weightError = false) } },
             label = stringResource(R.string.weight_value),
             keyboardType = KeyboardType.Decimal,
-            suffix = if (form.unit == WeightUnit.KG) "kg" else "lb",
+            suffix = form.unit.short,
             isError = form.weightError,
             supportingText = if (form.weightError) stringResource(R.string.error_invalid_number) else null,
         )
+        WeightUnitToggle(selected = form.unit, onSelect = viewModel::setUnit)
         FormTextField(
             value = form.note,
             onValueChange = { v -> viewModel.update { it.copy(note = v) } },

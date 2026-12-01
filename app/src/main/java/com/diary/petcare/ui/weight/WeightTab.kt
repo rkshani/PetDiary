@@ -17,6 +17,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.diary.petcare.R
 import com.diary.petcare.domain.model.WeightLog
+import com.diary.petcare.domain.model.WeightUnit
+import com.diary.petcare.domain.repository.SettingsRepository
 import com.diary.petcare.domain.repository.WeightRepository
 import com.diary.petcare.ui.components.EmptyState
 import com.diary.petcare.ui.components.LoadingBox
@@ -33,6 +35,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import kotlin.math.abs
 
@@ -40,7 +43,12 @@ import kotlin.math.abs
 class WeightTabViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     repo: WeightRepository,
+    private val settings: SettingsRepository,
 ) : ViewModel() {
+    fun setUnit(unit: WeightUnit) {
+        viewModelScope.launch { settings.setWeightUnit(unit) }
+    }
+
     /** Oldest first. Null while loading. */
     val logs: StateFlow<List<WeightLog>?> = repo.observeForPet(savedStateHandle.longArg(Routes.ARG_PET_ID))
         .map<List<WeightLog>, List<WeightLog>?> { it }
@@ -55,7 +63,13 @@ fun WeightTab(nav: ProfileNav, viewModel: WeightTabViewModel = hiltViewModel()) 
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         if (list.size >= 2) item(key = "chart") { WeightChart(list, unit) }
-        item { AddSectionHeader(stringResource(R.string.weight_title), onAdd = { nav.editWeight(0) }) }
+        item {
+            AddSectionHeader(
+                stringResource(R.string.weight_title),
+                onAdd = { nav.editWeight(0) },
+                extra = { WeightUnitToggle(selected = unit, onSelect = viewModel::setUnit) },
+            )
+        }
         if (list.isEmpty()) {
             item {
                 EmptyState(
